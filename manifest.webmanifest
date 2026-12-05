@@ -1,0 +1,3 @@
+{ "name": "Orbital", "short_name": "Orbital", "start_url": "./", "scope": "./", "display": "standalone", "orientation": "portrait",
+  "background_color": "#04060b", "theme_color": "#04060b",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }] }
