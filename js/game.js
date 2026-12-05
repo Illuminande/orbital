@@ -105,7 +105,7 @@ function sheetHTML() {
   b.mods.forEach((m, i) => {
     const M = MOD[m.id], c = modUpCost(m.id, m.lvl), out = m.id === 'drill' ? `Makes ${ITEMS[B.res].name.toLowerCase()}.` : M.text;
     h += `<div class="row"><div class="ic" style="background:${M.col}">${M.short}</div><div><h3>${M.name}<small>LV ${m.lvl}</small>${statusTag(m.st)}</h3><p>${out}${m.st === 'blocked' ? ' Storage is full: ship it out.' : m.st === 'starved' && M.time ? ' Waiting for inputs.' : ''}</p></div>
-      <div class="acts">${M.time ? `<button class="btn go" data-a="up" data-v="${i}" ${r.credits >= c ? '' : 'disabled'}>▲ ${fmt(c)}</button>` : ''}<button class="btn x" data-a="scrap" data-v="${i}">✕</button></div></div>`;
+      <div class="acts">${M.time ? `<button class="btn go" data-a="up" data-v="${i}" ${G.credits >= c ? '' : 'disabled'}>▲ ${fmt(c)}</button>` : ''}<button class="btn x" data-a="scrap" data-v="${i}">✕</button></div></div>`;
   });
   if (b.mods.length < B.slots) {
     if (!ui.buildOpen) h += `<button class="add" data-a="buildopen">+ BUILD A STATION</button>`;
@@ -115,7 +115,7 @@ function sheetHTML() {
       const ok = unlocked(r, id, lv()) && canBuildOn(b, id, r), c = buildCost(r, id);
       const sub = id === 'drill' ? `Mines ${ITEMS[B.res].name.toLowerCase()} here.` : M.text;
       h += `<div class="row"><div class="ic" style="background:${M.col}">${M.short}</div><div><h3>${M.name}</h3><p>${sub}</p>${ok ? '' : `<div class="lock">${lockText(id, b)}</div>`}</div>
-        <button class="btn solid" data-a="build" data-v="${id}" ${ok && r.credits >= c ? '' : 'disabled'}>${fmt(c)}</button></div>`;
+        <button class="btn solid" data-a="build" data-v="${id}" ${ok && G.credits >= c ? '' : 'disabled'}>${fmt(c)}</button></div>`;
     }
   }
   if (b.mods.some(m => m.id === 'gate')) {
@@ -127,7 +127,7 @@ function sheetHTML() {
   for (const L of outs) {
     const c = haulerCost(L.haul), st = L.ok ? (L.idle ? '<span class="st starved">NOTHING TO SEND</span>' : L.full ? '<span class="st blocked">DEST FULL</span>' : '<span class="st run">FLOWING</span>') : `<span class="st off">${L.why === 'beam' ? 'BEAM' : 'OUT OF RANGE'}</span>`;
     h += `<div class="row"><div class="ic" style="background:var(--cyan)">→</div><div><h3>${body(L.b).name}${st}</h3><p>${Math.round(L.d || 0)} away · ${L.haul} hauler${L.haul > 1 ? 's' : ''} · up to ${fmt(laneRate(L))}/s now</p></div>
-      <div class="acts"><button class="btn go" data-a="haul" data-v="${L.id}" ${r.credits >= c ? '' : 'disabled'}>+HAUL ${fmt(c)}</button><button class="btn x" data-a="unlane" data-v="${L.id}">✕</button></div></div>`;
+      <div class="acts"><button class="btn go" data-a="haul" data-v="${L.id}" ${G.credits >= c ? '' : 'disabled'}>+HAUL ${fmt(c)}</button><button class="btn x" data-a="unlane" data-v="${L.id}">✕</button></div></div>`;
   }
   h += `<button class="add" data-a="link">+ NEW LANE FROM ${b.name.toUpperCase()}</button>`;
   if (ins.length) h += `<div class="lbl">Lanes in</div><p style="font-size:12px;color:var(--mute)">${ins.map(L => `${body(L.a).name}${L.ok ? '' : ' (offline)'}`).join(' · ')}</p>`;
@@ -306,7 +306,7 @@ function tapWorld(id) {
     const d = dist(r, ui.linkFrom, id), c = nextLaneCost(r, ui.linkFrom, id);
     if (r.lanes.some(L => L.a === ui.linkFrom && L.b === id)) { toast('That lane already exists'); return; }
     if (d > range(lv())) toast('Out of range right now. It will only run when they\'re closer.');
-    if (r.credits < c) { toast(`Need ${fmt(c)} credits`); return; }
+    if (G.credits < c) { toast(`Need ${fmt(c)} credits`); return; }
     addLane(r, ui.linkFrom, id, lv()); buzz(15); toast(`LANE OPEN · ${body(ui.linkFrom).name} → ${body(id).name}`);
     ui.sel = ui.linkFrom; ui.linkFrom = null; renderLink(); renderSheet(true); return;
   }
