@@ -1,4 +1,4 @@
-import { ITEMS, BODY, MOD, STARS, SEGMENTS, segmentNeed } from './data.js';
+import { ITEMS, BODY, MOD, STARS, SEGMENTS, segmentNeed, HEART_STAGES, heartNeed } from './data.js';
 import { pos, range, beamAngle, rng } from './world.js';
 
 let bg = null, bgKey = '';
@@ -83,7 +83,7 @@ export function draw(cv, run, meta, cam, ui, now) {
     g.lineWidth = Math.max(3, 5 * z * 0.7) * dpr * 0.8;
     g.strokeStyle = 'rgba(255,210,120,.08)'; g.beginPath(); g.arc(ox, oy, rr, a0, a1); g.stroke();
     if (i < run.seg) { g.strokeStyle = '#ffd27a'; g.shadowColor = '#ffb347'; g.shadowBlur = 8 * dpr; g.beginPath(); g.arc(ox, oy, rr, a0, a1); g.stroke(); g.shadowBlur = 0; }
-    else if (i === run.seg) { const need = segmentNeed(i), f = run.segHave / need.n; g.strokeStyle = ITEMS[need.item].col; g.beginPath(); g.arc(ox, oy, rr, a0, a0 + (a1 - a0) * f); g.stroke(); g.strokeStyle = ITEMS[need.item].col + '55'; g.lineWidth = 1 * dpr; g.beginPath(); g.arc(ox, oy, rr, a0, a1); g.stroke(); }
+    else if (i === run.seg) { const need = segmentNeed(run, i), f = run.segHave / need.n; g.strokeStyle = ITEMS[need.item].col; g.beginPath(); g.arc(ox, oy, rr, a0, a0 + (a1 - a0) * f); g.stroke(); g.strokeStyle = ITEMS[need.item].col + '55'; g.lineWidth = 1 * dpr; g.beginPath(); g.arc(ox, oy, rr, a0, a1); g.stroke(); }
   }
   // bodies
   for (const b of run.bodies) {
@@ -126,5 +126,76 @@ export function hit(run, cam, px, py) {
     const [x, y] = pos(run, b), sx = ox + x * z, sy = oy + y * z, d = Math.hypot(sx - px, sy - py), lim = bodyRadius(b) * z + 18;
     if (d < lim && d < bd) { bd = d; best = b.id; }
   }
+  return best;
+}
+
+// ============================ the cluster map ============================
+export function clusterXY(cam, s) { const top = 140, bot = cam.h * 0.5, k = Math.min(cam.w * 0.86 / 2, (bot - top) / 2) / 2.2; return [cam.w / 2 + s.x * k, (top + bot) / 2 + s.y * k]; }
+export function drawCluster(cv, C, cam, ui, now) {
+  const g = cv.getContext('2d'), W = cv.width, H = cv.height, dpr = cam.dpr;
+  const key = W + 'x' + H + 'cl'; if (bgKey !== key) { bg = starfield(W, H, C.seed || 7); bgKey = key; }
+  g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(bg, 0, 0);
+  const P = s => clusterXY(cam, s).map(v => v * dpr);
+  const font = (w, px) => `${w} ${px * dpr}px "Chakra Petch", sans-serif`;
+  // routes between neighbours
+  g.lineWidth = 1 * dpr;
+  for (const s of C.stars) for (const n of s.nb) if (n > s.id) {
+    const [x1, y1] = P(s), [x2, y2] = P(C.stars[n]);
+    const known = s.sys || C.stars[n].sys;
+    g.strokeStyle = known ? 'rgba(160,190,255,.16)' : 'rgba(160,190,255,.06)'; g.setLineDash([2 * dpr, 5 * dpr]);
+    g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke(); g.setLineDash([]);
+  }
+  // jump links (offset so a↔b pairs don't overlap)
+  const linkGeom = L => { const [x1, y1] = P(C.stars[L.a]), [x2, y2] = P(C.stars[L.b]), an = Math.atan2(y2 - y1, x2 - x1), o = 5 * dpr, nx = -Math.sin(an) * o, ny = Math.cos(an) * o; return [x1 + nx, y1 + ny, x2 + nx, y2 + ny]; };
+  const pairs = {};
+  for (const L of C.links) {
+    const k = L.a + '-' + L.b, idx = pairs[k] = (pairs[k] || 0) + 1;
+    let [x1, y1, x2, y2] = linkGeom(L); const an = Math.atan2(y2 - y1, x2 - x1), sh = (idx - 1) * 4 * dpr; x1 -= Math.sin(an) * sh; y1 += Math.cos(an) * sh; x2 -= Math.sin(an) * sh; y2 += Math.cos(an) * sh;
+    const col = ITEMS[L.item].col, sel = ui.mapSel === L.a || ui.mapSel === L.b;
+    g.strokeStyle = col + (L.st === 'run' ? 'aa' : '44'); g.lineWidth = (1.2 + Math.min(4, L.haul) * 0.5 + (sel ? 0.8 : 0)) * dpr;
+    g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke();
+    g.save(); g.globalCompositeOperation = 'lighter';
+    for (const p of L.pods) { const k2 = Math.min(1, p.age / p.dur), px = x1 + (x2 - x1) * k2, py = y1 + (y2 - y1) * k2; g.fillStyle = col + '44'; g.beginPath(); g.arc(px, py, 6 * dpr, 0, 7); g.fill(); g.fillStyle = col; g.beginPath(); g.arc(px, py, 2.6 * dpr, 0, 7); g.fill(); }
+    g.restore();
+    const mx = (x1 + x2) / 2, my = (y1 + y2) / 2, cs = 5 * dpr; g.fillStyle = col;
+    g.beginPath(); g.moveTo(mx + Math.cos(an) * cs, my + Math.sin(an) * cs); g.lineTo(mx + Math.cos(an + 2.5) * cs, my + Math.sin(an + 2.5) * cs); g.lineTo(mx + Math.cos(an - 2.5) * cs, my + Math.sin(an - 2.5) * cs); g.fill();
+  }
+  // stars
+  for (const s of C.stars) {
+    const [x, y] = P(s), sel = ui.mapSel === s.id, pulse = 1 + Math.sin(now / 700 + s.id) * 0.05;
+    const target = ui.jumpFrom != null && ui.jumpFrom !== s.id && C.stars[ui.jumpFrom].nb.includes(s.id) && (s.type === 'heart' || (s.sys && s.sys.bodies.some(b => b.mods.some(m => m.id === 'gate'))));
+    if (s.type === 'heart') {
+      const r = 20 * dpr * pulse, st = C.heart.stage;
+      g.save(); g.globalCompositeOperation = 'lighter';
+      let gr = g.createRadialGradient(x, y, 0, x, y, r * 4); gr.addColorStop(0, 'rgba(200,160,255,.45)'); gr.addColorStop(1, 'rgba(200,160,255,0)'); g.fillStyle = gr; g.beginPath(); g.arc(x, y, r * 4, 0, 7); g.fill(); g.restore();
+      gr = g.createRadialGradient(x - r * .3, y - r * .3, 0, x, y, r); gr.addColorStop(0, '#fff'); gr.addColorStop(0.5, '#c79bff'); gr.addColorStop(1, '#3a1a6a'); g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+      const seg = Math.PI * 2 / HEART_STAGES;
+      for (let i = 0; i < HEART_STAGES; i++) { g.strokeStyle = i < st ? '#f4f0ff' : i === st ? ITEMS[heartNeed(i).item].col + '88' : 'rgba(255,255,255,.1)'; g.lineWidth = 3 * dpr; g.beginPath(); g.arc(x, y, r + 9 * dpr, -Math.PI / 2 + i * seg + 0.06, -Math.PI / 2 + (i + 1) * seg - 0.06); g.stroke(); }
+    } else {
+      const ST = STARS[s.type], known = !!s.sys, r = (known ? 11 : 7) * dpr * pulse;
+      g.save(); g.globalCompositeOperation = 'lighter';
+      const gr = g.createRadialGradient(x, y, 0, x, y, r * (known ? 4 : 2.5)); gr.addColorStop(0, `rgba(${ST.glow},${known ? .5 : .18})`); gr.addColorStop(1, `rgba(${ST.glow},0)`);
+      g.fillStyle = gr; g.beginPath(); g.arc(x, y, r * 4, 0, 7); g.fill(); g.restore();
+      g.fillStyle = known ? ST.col : `rgba(${ST.glow},.45)`; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+      if (known) {
+        const f = s.sys.seg / SEGMENTS;
+        g.strokeStyle = 'rgba(255,210,120,.15)'; g.lineWidth = 3 * dpr; g.beginPath(); g.arc(x, y, r + 7 * dpr, 0, 7); g.stroke();
+        g.strokeStyle = s.lit ? '#ffd27a' : '#e8b85a'; if (s.lit) { g.shadowColor = '#ffb347'; g.shadowBlur = 10 * dpr; }
+        g.beginPath(); g.arc(x, y, r + 7 * dpr, -Math.PI / 2, -Math.PI / 2 + f * Math.PI * 2); g.stroke(); g.shadowBlur = 0;
+        if (s.sys.bodies.some(b => b.mods.some(m => m.id === 'gate'))) { g.strokeStyle = '#c79bff'; g.lineWidth = 1.5 * dpr; g.beginPath(); g.arc(x, y, r + 13 * dpr, 0, 7); g.stroke(); }
+      }
+      if (C.cur === s.id && known) { g.fillStyle = '#fff'; g.beginPath(); g.moveTo(x, y - r - 24 * dpr); g.lineTo(x - 5 * dpr, y - r - 32 * dpr); g.lineTo(x + 5 * dpr, y - r - 32 * dpr); g.fill(); }
+    }
+    if (sel || target) { g.strokeStyle = target ? '#6fd6ff' : '#fff'; g.lineWidth = 1.5 * dpr; g.setLineDash([3 * dpr, 3 * dpr]); g.beginPath(); g.arc(x, y, 24 * dpr, now / 900, now / 900 + 7); g.stroke(); g.setLineDash([]); }
+    g.textAlign = 'center';
+    const known = s.sys || s.type === 'heart';
+    g.font = font(700, known ? 11 : 9); g.fillStyle = known ? '#e6eefc' : 'rgba(200,215,240,.45)';
+    g.fillText(known ? s.name.toUpperCase() : STARS[s.type].name.toUpperCase() + ' ?', x, y + (known ? 32 : 22) * dpr);
+    if (known) { g.font = font(500, 9); g.fillStyle = 'rgba(160,180,215,.75)'; g.fillText(s.type === 'heart' ? `STAGE ${C.heart.stage}/${HEART_STAGES}` : s.lit ? 'LIT' : `RING ${s.sys.seg}/${SEGMENTS}`, x, y + 43 * dpr); }
+  }
+}
+export function hitCluster(C, cam, px, py) {
+  let best = null, bd = 34;
+  for (const s of C.stars) { const [x, y] = clusterXY(cam, s), d = Math.hypot(x - px, y - py); if (d < bd) { bd = d; best = s.id; } }
   return best;
 }

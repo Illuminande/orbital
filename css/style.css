@@ -11,7 +11,7 @@ button:disabled { cursor: default; opacity: .38; }
 #map { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
 
 /* ---------- HUD ---------- */
-#hud { position: fixed; top: 0; left: 0; right: 0; padding: calc(8px + env(safe-area-inset-top)) 12px 8px; display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; background: linear-gradient(#04060bee, #04060b00); pointer-events: none; }
+#hud { position: fixed; top: 0; left: 0; right: 0; padding: calc(8px + env(safe-area-inset-top)) 12px 8px; display: grid; grid-template-columns: auto 1fr auto auto; gap: 8px; align-items: center; background: linear-gradient(#04060bee, #04060b00); pointer-events: none; }
 #hud > * { pointer-events: auto; }
 .cr small, .ring small { display: block; font: 600 9px var(--head); letter-spacing: 2px; color: var(--mute); text-transform: uppercase; }
 .cr b { font: 700 24px/1 var(--head); color: var(--gold); letter-spacing: .5px; }
@@ -103,3 +103,13 @@ button:disabled { cursor: default; opacity: .38; }
 .toast { padding: 8px 14px; background: var(--glass2); border: 1px solid var(--cyan); font: 700 14px var(--head); letter-spacing: 1px; color: var(--cyan); animation: rise .25s, fade .4s 2.2s forwards; }
 .toast.gold { border-color: var(--gold); color: var(--gold); box-shadow: 0 0 24px #ffb34755; }
 @keyframes fade { to { opacity: 0; transform: translateY(-8px); } }
+.hbtn.map { color: #c79bff; border-color: #c79bff88; }
+.hbtn.map.on { color: var(--gold); border-color: #ffd27a88; }
+.ring small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cargo { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; margin-top: 10px; }
+.cargo button { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 9px 4px; border: 1px solid var(--edge2); background: var(--glass); font: 600 12px var(--head); color: inherit; }
+.cargo button i { width: 10px; height: 10px; border-radius: 50%; display: block; }
+.cargo button small { font: 500 10px var(--body, sans-serif); color: var(--mute); min-height: 12px; }
+.add:disabled { opacity: .4; }
+#hud .ring { min-width: 0; }
+.hbtn.map { padding: 7px 6px; font-size: 11px; }
