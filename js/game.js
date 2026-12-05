@@ -20,7 +20,9 @@ function load() {
   G.events = G.events || [];
   K.attachAll(G);
 }
+let wiping = false;
 function save() {
+  if (wiping) return;
   G.last = Date.now(); const keep = G.stars.map(s => s.sys && s.sys.shots); G.stars.forEach(s => { if (s.sys) s.sys.shots = []; });
   try { localStorage.setItem(KEY, JSON.stringify(G)); } catch (e) {}
   G.stars.forEach((s, i) => { if (s.sys) s.sys.shots = keep[i] || []; });
@@ -28,7 +30,7 @@ function save() {
 
 // ============================ helpers ============================
 function toast(m, cls = '') { const box = $('#toasts'); while (box.children.length >= 3) box.firstChild.remove(); const t = document.createElement('div'); t.className = 'toast ' + cls; t.innerHTML = m; $('#toasts').appendChild(t); setTimeout(() => t.remove(), 2700); }
-const buzz = p => { try { navigator.vibrate && navigator.vibrate(p); } catch (e) {} };
+const buzz = p => { if (G && G.opt && G.opt.vibrate === false) return; try { navigator.vibrate && navigator.vibrate(p); } catch (e) {} };
 function modal(html, lock) { const m = $('#modal'); m.innerHTML = `<div class="back" ${lock ? '' : 'data-a="close"'}></div><div class="card">${html}</div>`; m.hidden = false; }
 function close() { $('#modal').hidden = true; $('#modal').innerHTML = ''; }
 const R = () => STAR().sys;
@@ -72,7 +74,7 @@ function checkGoal() {
 function renderHud() {
   const map = G.view === 'map';
   let mid;
-  if (map) mid = `<div class="ring" data-a="heart"><small>Cluster · ${G.charted}/8 stars · ${G.lit} lit</small><b>Heart ${G.heart.stage}<span>/${HEART_STAGES}</span></b><div class="bar"><i style="width:${(G.heart.stage + (G.heart.stage < HEART_STAGES ? G.heart.have / heartNeed(G.heart.stage).n : 0)) / HEART_STAGES * 100}%"></i></div></div>`;
+  if (map) mid = `<div class="ring" data-a="heart"><small>Cluster · ${G.charted}/${G.stars.length - 1} stars · ${G.lit} lit</small><b>Heart ${G.heart.stage}<span>/${HEART_STAGES}</span></b><div class="bar"><i style="width:${(G.heart.stage + (G.heart.stage < HEART_STAGES ? G.heart.have / heartNeed(G.heart.stage).n : 0)) / HEART_STAGES * 100}%"></i></div></div>`;
   else { const r = R(); mid = `<div class="ring" data-a="sun"><small>${r.starName} · ${STARS[r.star].name}</small><b>Ring ${r.seg}<span>/${SEGMENTS}</span></b><div class="bar"><i style="width:${(r.seg + (r.seg < SEGMENTS ? r.segHave / segmentNeed(r, r.seg).n : 0)) / SEGMENTS * 100}%"></i></div></div>`; }
   $('#hud').innerHTML = `<div class="cr"><small>Credits</small><b>${fmt(G.credits)}</b><em>+${fmt(G.rate)}/s</em></div>${mid}
     <button class="hbtn" data-a="speed">${G.speed}×</button><button class="hbtn map ${map ? 'on' : ''}" data-a="${map ? 'tosys' : 'tomap'}">${map ? 'SYSTEM' : 'CLUSTER'}</button>`;
@@ -82,7 +84,7 @@ function statusTag(st) { return st === 'run' ? '<span class="st run">RUNNING</sp
 function sheetHTML() {
   const r = R();
   if (ui.sel == null) return `<div class="miniinfo"><p>Tap a world to build on it. Drag to pan, pinch to zoom.</p>
-      <button class="btn" data-a="center">Center</button><button class="btn gold" data-a="sun">Ring</button><button class="btn" data-a="schem">Schematics ${G.schem ? '◆' + G.schem : ''}</button></div>`;
+      <button class="btn" data-a="center">Center</button><button class="btn gold" data-a="sun">Ring</button><button class="btn" data-a="schem">Schematics ${G.schem ? '◆' + G.schem : ''}</button><button class="btn" data-a="options" aria-label="Options">⚙</button></div>`;
   if (ui.sel === 0) {
     const n = r.seg < SEGMENTS ? segmentNeed(r, r.seg) : null, plan = RING_PLANS[Math.min(3, r.tier || 0)];
     return `<div class="sh-h"><div class="dot" style="background:radial-gradient(circle at 35% 35%,#fff,${STARS[r.star].col})"></div><div><h2>${r.starName}</h2><p>${STARS[r.star].name}. ${STARS[r.star].text}</p></div><button class="x" data-a="desel">✕</button></div>
@@ -155,14 +157,14 @@ function renderLink() {
 // ============================ cluster sheet ============================
 const linkSt = L => L.st === 'run' ? '<span class="st run">FLOWING</span>' : L.st === 'full' ? '<span class="st blocked">DEST FULL</span>' : L.st === 'nogate' ? '<span class="st off">NO GATE</span>' : '<span class="st starved">NOTHING AT GATE</span>';
 function mapSheetHTML() {
-  if (ui.mapSel == null) return `<div class="miniinfo"><p>Tap a star. Gated stars can chart neighbours and ship goods along jump links.</p><button class="btn gold" data-a="heart">Heart</button><button class="btn" data-a="schem">Schematics ${G.schem ? '◆' + G.schem : ''}</button></div>`;
+  if (ui.mapSel == null) return `<div class="miniinfo"><p>Tap a star. Gated stars can chart neighbours and ship goods along jump links.</p><button class="btn gold" data-a="heart">Heart</button><button class="btn" data-a="schem">Schematics ${G.schem ? '◆' + G.schem : ''}</button><button class="btn" data-a="options" aria-label="Options">⚙</button></div>`;
   const s = G.stars[ui.mapSel];
   if (s.type === 'heart') {
-    const n = G.heart.stage < HEART_STAGES ? heartNeed(G.heart.stage) : null, inn = G.links.filter(L => L.b === K.HEART);
-    return `<div class="sh-h"><div class="dot" style="background:radial-gradient(circle at 35% 35%,#fff,#c79bff 50%,#3a1a6a)"></div><div><h2>The Heart</h2><p>The core of the cluster. Feed it from the inner stars over jump links. Each stage pays 3 ◆.</p></div><button class="x" data-a="mapdesel">✕</button></div>
+    const n = G.heart.stage < HEART_STAGES ? heartNeed(G.heart.stage) : null, inn = G.links.filter(L => L.b === K.heartOf(G));
+    return `<div class="sh-h"><div class="dot" style="background:radial-gradient(circle at 35% 35%,#fff,#c79bff 50%,#3a1a6a)"></div><div><h2>The Heart</h2><p>The core of the cluster. Feed it over jump links from the stars next to it. Each stage pays 3 ◆.</p></div><button class="x" data-a="mapdesel">✕</button></div>
       <div class="segs">${Array.from({ length: HEART_STAGES }, (_, i) => `<i class="${i < G.heart.stage ? 'done' : i === G.heart.stage ? 'cur' : ''}" style="--c:${ITEMS[heartNeed(i).item].col}"></i>`).join('')}</div>
       ${n ? `<div class="need"><span>Stage ${G.heart.stage + 1} needs ${itemDot(n.item)} ${ITEMS[n.item].name}</span><b>${G.heart.have}/${n.n}</b></div><div class="pbar"><i style="width:${G.heart.have / n.n * 100}%;background:${ITEMS[n.item].col}"></i></div>` : '<p>The Heart is whole. You built the cluster.</p>'}
-      <div class="lbl">Links in</div><p style="font-size:12px;color:var(--mute)">${inn.length ? inn.map(L => `${itemDot(L.item)}${ITEMS[L.item].name} from ${G.stars[L.a].name}`).join(' · ') : 'None yet. Only the four inner stars touch the Heart.'}</p>`;
+      <div class="lbl">Links in</div><p style="font-size:12px;color:var(--mute)">${inn.length ? inn.map(L => `${itemDot(L.item)}${ITEMS[L.item].name} from ${G.stars[L.a].name}`).join(' · ') : `None yet. Neighbours: ${G.stars[K.heartOf(G)].nb.map(n => G.stars[n].sys ? G.stars[n].name : STARS[G.stars[n].type].name).join(', ')}.`}</p>`;
   }
   const ST = STARS[s.type];
   let h = `<div class="sh-h"><div class="dot" style="background:radial-gradient(circle at 35% 35%,#fff,${ST.col})"></div><div><h2>${s.sys ? s.name : 'Uncharted star'}</h2><p>${ST.name}. ${ST.text}</p></div><button class="x" data-a="mapdesel">✕</button></div>`;
@@ -219,9 +221,47 @@ function schemModal() {
     <button class="btn wide" data-a="close" style="margin-top:12px">Done</button>`);
 }
 
+// ============================ options ============================
+const OPTS = [
+  ['vibrate', 'Vibration', 'Buzz on builds, segments and links.', true],
+  ['names', 'Always show world names', 'Label every world, even zoomed out.', false],
+  ['confirmScrap', 'Confirm before scrapping', 'Ask before tearing down a station.', true],
+];
+const optOn = k => { const o = OPTS.find(x => x[0] === k); return G.opt[k] ?? o[3]; };
+function optionsModal() {
+  const played = Math.floor(G.stars.reduce((t, s) => Math.max(t, s.sys ? s.sys.t : 0), 0) / 60);
+  modal(`<h2>OPTIONS</h2>
+    ${OPTS.map(([k, n, d]) => `<div class="opt" data-a="opt" data-v="${k}"><div><h3>${n}</h3><p>${d}</p></div><span class="tog ${optOn(k) ? 'on' : ''}"><i></i></span></div>`).join('')}
+    <div class="lbl">Save</div>
+    <div class="kv"><span>Stars charted · lit</span><b>${G.charted} · ${G.lit}</b></div>
+    <div class="kv"><span>Longest-running system</span><b>${played} min</b></div>
+    <div class="optbtns"><button class="btn" data-a="exportSave">Export save</button><button class="btn" data-a="importSave">Import save</button></div>
+    <div class="lbl">Danger</div>
+    <button class="btn danger wide" data-a="reset">Reset all progress</button>
+    <button class="btn solid wide" data-a="close" style="margin-top:10px">Done</button>`);
+}
+function startOver() { wiping = true; localStorage.removeItem(KEY); localStorage.removeItem(OLD); location.reload(); }
+
 // ============================ actions ============================
 const A = {
   close: () => close(),
+  options: () => optionsModal(),
+  opt: k => { G.opt[k] = !optOn(k); ui.allNames = optOn('names'); save(); optionsModal(); },
+  exportSave: () => {
+    save(); const code = btoa(unescape(encodeURIComponent(localStorage.getItem(KEY) || '')));
+    modal(`<h2>EXPORT SAVE</h2><p>Copy this code somewhere safe. Import it on any device to continue.</p><textarea class="code" readonly>${code}</textarea>
+      <button class="btn solid wide" data-a="copySave">Copy</button><button class="btn wide" data-a="options" style="margin-top:8px">Back</button>`);
+  },
+  copySave: () => { const t = $('.code'); t.select(); (navigator.clipboard ? navigator.clipboard.writeText(t.value) : Promise.reject()).then(() => toast('SAVE COPIED'), () => { document.execCommand('copy'); toast('SAVE COPIED'); }); },
+  importSave: () => modal(`<h2>IMPORT SAVE</h2><p>Paste a save code. This replaces your current cluster.</p><textarea class="code" id="imp" placeholder="Paste code here"></textarea>
+      <button class="btn solid wide" data-a="doImport">Load it</button><button class="btn wide" data-a="options" style="margin-top:8px">Back</button>`),
+  doImport: () => {
+    try { const txt = decodeURIComponent(escape(atob($('#imp').value.trim()))), d = JSON.parse(txt); if (d.v !== 2 || !d.stars) throw 0; wiping = true; localStorage.setItem(KEY, txt); location.reload(); }
+    catch (e) { toast('That code is not a valid save'); }
+  },
+  reset: () => modal(`<h2>RESET ALL PROGRESS?</h2><p>Every star, link, credit and schematic is deleted, and you start over with a new cluster. <b style="color:#ff8080">This cannot be undone.</b></p>
+      <button class="btn danger wide" data-a="resetYes" style="margin-bottom:8px">Yes, delete everything</button><button class="btn wide" data-a="options">Keep my cluster</button>`),
+  resetYes: () => startOver(),
   speed: () => { G.speed = G.speed === 1 ? 2 : G.speed === 2 ? 4 : 1; renderHud(); },
   sun: () => { ui.sel = 0; ui.follow = true; ui.buildOpen = false; renderSheet(true); },
   desel: () => { ui.sel = null; renderSheet(true); },
@@ -229,7 +269,7 @@ const A = {
   buildopen: () => { ui.buildOpen = true; renderSheet(true); },
   build: id => { if (build(R(), ui.sel, id, lv())) { buzz(12); ui.buildOpen = false; toast(`${MOD[id].name.toUpperCase()} ONLINE`); } renderSheet(true); },
   up: i => { if (upgrade(R(), ui.sel, +i)) buzz(8); renderSheet(true); },
-  scrap: i => { const b = body(ui.sel), m = b.mods[+i]; modal(`<h2>SCRAP ${MOD[m.id].name.toUpperCase()}?</h2><p>You get back ${fmt(MOD[m.id].cost * 0.4)} credits. Its stored goods stay.</p><button class="btn solid wide" data-a="scrapyes" data-v="${i}" style="margin-bottom:8px">Scrap it</button><button class="btn wide" data-a="close">Keep</button>`); },
+  scrap: i => { if (!optOn('confirmScrap')) { A.scrapyes(i); return; } const b = body(ui.sel), m = b.mods[+i]; modal(`<h2>SCRAP ${MOD[m.id].name.toUpperCase()}?</h2><p>You get back ${fmt(MOD[m.id].cost * 0.4)} credits. Its stored goods stay.</p><button class="btn solid wide" data-a="scrapyes" data-v="${i}" style="margin-bottom:8px">Scrap it</button><button class="btn wide" data-a="close">Keep</button>`); },
   scrapyes: i => { scrap(R(), ui.sel, +i); close(); renderSheet(true); },
   haul: id => { if (addHauler(R(), +id)) buzz(8); renderSheet(true); },
   unlane: id => { removeLane(R(), +id); renderSheet(true); },
@@ -240,7 +280,7 @@ const A = {
   tomap: () => { close(); G.view = 'map'; ui.mapSel = ui.mapSel ?? G.cur; ui.linkFrom = null; renderAll(); },
   tosys: () => { G.view = 'sys'; ui.jumpFrom = null; renderAll(); },
   enter: id => { G.cur = +id; G.view = 'sys'; ui.sel = null; ui.linkFrom = null; fitCam(); renderAll(); },
-  heart: () => { if (G.view !== 'map') A.tomap(); ui.mapSel = K.HEART; renderSheet(true); },
+  heart: () => { if (G.view !== 'map') A.tomap(); ui.mapSel = K.heartOf(G); renderSheet(true); },
   mapdesel: () => { ui.mapSel = null; renderSheet(true); },
   chart: id => { if (K.chart(G, +id)) { buzz([20, 40, 20]); toast(`CHARTED ${G.stars[+id].name.toUpperCase()}`, 'gold'); } renderAll(); },
   jump: () => { ui.jumpFrom = ui.mapSel; renderAll(); },
@@ -312,7 +352,7 @@ function frame(now) {
     else if (ev.k === 'schem') toast('+1 SCHEMATIC ◆');
     else if (ev.k === 'heart') { toast(`THE HEART · STAGE ${ev.stage}`, 'gold'); buzz([30, 50, 30]); }
   }
-  if (G.view === 'map') drawCluster(cv, G, cam, ui, now);
+  if (G.view === 'map') { const tgt = ui.mapSel == null && ui.jumpFrom == null ? cam.h - 150 : ui.jumpFrom != null ? cam.h - 130 : cam.h * 0.5 - 40; cam.mapBot = cam.mapBot ? cam.mapBot + (tgt - cam.mapBot) * Math.min(1, dt * 8) : tgt; drawCluster(cv, G, cam, ui, now); }
   else {
     if (ui.follow && ui.sel != null && !drag) { const [bx, by] = pos(r, body(ui.sel)), ty = by + (ui.sel === 0 ? 0.2 : 0.24) * cam.h / cam.z, kk = 1 - Math.exp(-dt * 6); cam.x += (bx - cam.x) * kk; cam.y += (ty - cam.y) * kk; }
     draw(cv, r, lv(), cam, ui, now);
@@ -335,7 +375,7 @@ function offline() {
     ${lits.map(e => `<div class="kv"><span>Star lit</span><b>${G.stars[e.star].name}</b></div>`).join('')}${G.heart.stage > h0 ? `<div class="kv"><span>Heart stages</span><b>+${G.heart.stage - h0}</b></div>` : ''}
     <button class="btn solid wide" data-a="close" style="margin-top:12px">Resume</button>`);
 }
-resize(); load(); if (!cam.z || cam.z === 1) fitCam();
+resize(); load(); ui.allNames = optOn('names'); if (!cam.z || cam.z === 1) fitCam();
 addEventListener('resize', resize);
 renderAll(); offline();
 if (!G.seenIntro) { G.seenIntro = true; save(); modal(INTRO); }

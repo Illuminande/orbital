@@ -113,3 +113,14 @@ button:disabled { cursor: default; opacity: .38; }
 .add:disabled { opacity: .4; }
 #hud .ring { min-width: 0; }
 .hbtn.map { padding: 7px 6px; font-size: 11px; }
+.opt { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--edge2); cursor: pointer; }
+.opt > div { flex: 1; }
+.opt h3 { font: 700 14px var(--head); margin: 0; }
+.opt p { font-size: 12px; color: var(--mute); margin: 2px 0 0; }
+.tog { width: 42px; height: 24px; border-radius: 12px; background: rgba(255,255,255,.12); position: relative; flex-shrink: 0; transition: background .2s; }
+.tog i { position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #9aa8c0; transition: left .2s, background .2s; }
+.tog.on { background: rgba(111,214,255,.35); }
+.tog.on i { left: 21px; background: #6fd6ff; }
+.optbtns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+.btn.danger { border-color: #ff6060aa; color: #ff9090; background: rgba(255,60,60,.08); }
+.code { width: 100%; height: 110px; margin: 8px 0 10px; background: #070b14; color: #b9c6dc; border: 1px solid var(--edge2); font: 11px monospace; padding: 8px; resize: none; word-break: break-all; }

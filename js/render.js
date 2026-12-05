@@ -109,7 +109,7 @@ export function draw(cv, run, meta, cam, ui, now) {
     });
     // selection / link targets
     if (ui.sel === b.id) { g.strokeStyle = '#fff'; g.lineWidth = 1.5 * dpr; g.setLineDash([3 * dpr, 3 * dpr]); g.beginPath(); g.arc(sx, sy, r + 12 * dpr, now / 900, now / 900 + 7); g.stroke(); g.setLineDash([]); }
-    const showName = cam.z > 0.95 || ui.sel === b.id || (ui.linkFrom != null && b.parent == null);
+    const showName = ui.allNames || cam.z > 0.95 || ui.sel === b.id || (ui.linkFrom != null && b.parent == null);
     if (showName) { g.font = `600 ${10 * dpr}px "Chakra Petch", sans-serif`; g.textAlign = 'center'; g.fillStyle = ui.sel === b.id ? '#fff' : 'rgba(200,215,240,.7)'; g.fillText(b.name.toUpperCase(), sx, sy + r + 16 * dpr); }
   }
   if (ui.linkFrom != null) {
@@ -130,19 +130,26 @@ export function hit(run, cam, px, py) {
 }
 
 // ============================ the cluster map ============================
-export function clusterXY(cam, s) { const top = 140, bot = cam.h * 0.5, k = Math.min(cam.w * 0.86 / 2, (bot - top) / 2) / 2.2; return [cam.w / 2 + s.x * k, (top + bot) / 2 + s.y * k]; }
+export function clusterXY(cam, s, C) {
+  // portrait screen: if the cluster is wider than tall, turn it on its side
+  let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (const t of C.stars) { x0 = Math.min(x0, t.x); x1 = Math.max(x1, t.x); y0 = Math.min(y0, t.y); y1 = Math.max(y1, t.y); }
+  const turn = x1 - x0 > (y1 - y0) * 1.1, X = t => turn ? t.y : t.x, Y = t => turn ? -t.x : t.y;
+  const bx0 = turn ? y0 : x0, bx1 = turn ? y1 : x1, by0 = turn ? -x1 : y0, by1 = turn ? -x0 : y1;
+  const top = 185, bot = cam.mapBot || cam.h * 0.5 - 40, padX = 64, k = Math.min((cam.w - padX * 2) / Math.max(0.5, bx1 - bx0), (bot - top) / Math.max(0.5, by1 - by0));
+  return [cam.w / 2 + (X(s) - (bx0 + bx1) / 2) * k, (top + bot) / 2 + (Y(s) - (by0 + by1) / 2) * k];
+}
 export function drawCluster(cv, C, cam, ui, now) {
   const g = cv.getContext('2d'), W = cv.width, H = cv.height, dpr = cam.dpr;
   const key = W + 'x' + H + 'cl'; if (bgKey !== key) { bg = starfield(W, H, C.seed || 7); bgKey = key; }
   g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(bg, 0, 0);
-  const P = s => clusterXY(cam, s).map(v => v * dpr);
+  const P = s => clusterXY(cam, s, C).map(v => v * dpr);
   const font = (w, px) => `${w} ${px * dpr}px "Chakra Petch", sans-serif`;
   // routes between neighbours
   g.lineWidth = 1 * dpr;
   for (const s of C.stars) for (const n of s.nb) if (n > s.id) {
     const [x1, y1] = P(s), [x2, y2] = P(C.stars[n]);
     const known = s.sys || C.stars[n].sys;
-    g.strokeStyle = known ? 'rgba(160,190,255,.16)' : 'rgba(160,190,255,.06)'; g.setLineDash([2 * dpr, 5 * dpr]);
+    g.strokeStyle = known ? 'rgba(160,190,255,.28)' : 'rgba(160,190,255,.13)'; g.setLineDash([2 * dpr, 5 * dpr]);
     g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke(); g.setLineDash([]);
   }
   // jump links (offset so a↔b pairs don't overlap)
@@ -196,6 +203,6 @@ export function drawCluster(cv, C, cam, ui, now) {
 }
 export function hitCluster(C, cam, px, py) {
   let best = null, bd = 34;
-  for (const s of C.stars) { const [x, y] = clusterXY(cam, s), d = Math.hypot(x - px, y - py); if (d < bd) { bd = d; best = s.id; } }
+  for (const s of C.stars) { const [x, y] = clusterXY(cam, s, C), d = Math.hypot(x - px, y - py); if (d < bd) { bd = d; best = s.id; } }
   return best;
 }

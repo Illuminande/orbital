@@ -90,7 +90,7 @@ export const NAMES = ['Cinder', 'Vesk', 'Halo', 'Mirr', 'Tessaly', 'Orun', 'Kadd
 export const STAR_NAMES = ['Aurel', 'Kestrel', 'Morrow', 'Sabik', 'Tarazed', 'Vela', 'Wezen', 'Alnair', 'Castor', 'Deneb', 'Electra', 'Fomal', 'Izar', 'Lesath', 'Mirach', 'Nunki', 'Rana', 'Sheliak'];
 
 // ============================ the cluster ============================
-export const chartCost = n => Math.round(6000 * 3.5 ** (n - 1));     // n = stars already charted
+export const chartCost = n => Math.round(6000 * 2.9 ** (n - 1));     // n = stars already charted
 export const jumpCost = n => Math.round(2000 * 1.6 ** n);
 export const freighterCost = h => Math.round(600 * 1.7 ** (h - 1));
 export const FREIGHT = 20, JUMP_TIME = 22;
