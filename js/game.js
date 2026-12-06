@@ -2,6 +2,7 @@ import { ITEMS, ITEM_ORDER, BODY, RECIPES, RECIPE_ORDER, RESEARCH, RESEARCH_ORDE
 import * as S from './sim.js';
 import { draw, hit } from './render.js';
 
+const VERSION = '2026-12-06 · v8';
 const KEY = 'orbital-v3', OLD = ['orbital-v2', 'orbital-v1'];
 const $ = s => document.querySelector(s);
 let G, wiping = false;
@@ -13,6 +14,14 @@ const dot = k => `<i class="dt" style="background:${ITEMS[k].col}"></i>`;
 const SYS = () => G.systems[G.cur];
 
 // ============================ save ============================
+// wipe the offline copy and fetch the newest version; the save lives in localStorage and is kept
+async function forceUpdate() {
+  save();
+  try { const rs = navigator.serviceWorker ? await navigator.serviceWorker.getRegistrations() : []; for (const r of rs) await r.unregister(); } catch (e) {}
+  try { for (const k of await caches.keys()) await caches.delete(k); } catch (e) {}
+  location.replace(location.pathname + '?v=' + Date.now());
+}
+
 function load() {
   try { const d = JSON.parse(localStorage.getItem(KEY) || 'null'); if (d && d.v === 3) G = S.upgradeSave(d); } catch (e) {}
   if (!G) { G = S.newGame(); G.wasOld = OLD.some(k => localStorage.getItem(k)); }
@@ -210,6 +219,7 @@ const A = {
   scrapFac: uid => { S.scrapFac(G, +uid); close(); did(true); },
   rule: v => { const [k, r] = v.split(':'); G.rule[k] = r; save(); itemModal(k); renderSheet(true); },
   item: k => itemModal(k),
+  forceUpdate: () => { toast('UPDATING…'); forceUpdate(); },
   allAuto: () => { G.rule = {}; save(); toast('EVERY ITEM ON AUTO'); renderSheet(true); },
   sell: v => { const [k, f] = v.split(':'), have = Math.floor(G.stock[k] || 0), n = f === 'all' ? have : Math.floor(have * +f); const got = S.sellNow(G, k, n); if (got) { buzz(12); toast(`SOLD ${fmt(n)} ${ITEMS[k].name.toUpperCase()} · +${fmt(got)}`, 'gold'); } save(); renderHud(); renderSheet(true); itemModal(k); },
   deliver: id => did(S.deliverOrder(G, +id)),
@@ -234,6 +244,7 @@ function optionsModal() {
   modal(`<h2>OPTIONS</h2>${OPTS.map(([k, n, d]) => `<div class="opt" data-a="opt" data-v="${k}"><div><h3>${n}</h3><p>${d}</p></div><span class="tog ${optOn(k) ? 'on' : ''}"><i></i></span></div>`).join('')}
     <div class="lbl">Save</div><div class="kv"><span>Played</span><b>${dur(G.t)}</b></div><div class="kv"><span>Earned in total</span><b>${fmt(G.earned)}</b></div>
     <div class="optbtns"><button class="btn" data-a="exportSave">Export save</button><button class="btn" data-a="importSave">Import save</button></div>
+    <div class="lbl">Updates</div><div class="kv"><span>Version</span><b>${VERSION}</b></div><button class="btn go wide" data-a="forceUpdate" style="margin-top:8px">Force update</button><p class="hint small">Downloads the newest version. Your progress is kept.</p>
     <div class="lbl">Danger</div><button class="btn danger wide" data-a="reset">Reset all progress</button><button class="btn solid wide" data-a="close" style="margin-top:10px">Done</button>`);
 }
 function tapWorld(id) {
@@ -316,5 +327,6 @@ renderHud(); renderSheet(true); offline();
 if (!G.seenIntro) { G.seenIntro = true; save(); modal(INTRO()); }
 requestAnimationFrame(frame);
 document.addEventListener('visibilitychange', () => { if (document.hidden) save(); else { offline(); last = performance.now(); } });
-if ('serviceWorker' in navigator && !/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) navigator.serviceWorker.register('./sw.js').catch(() => {});
+if ('serviceWorker' in navigator && !/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) navigator.serviceWorker.register('./sw.js').then(r => r.update()).catch(() => {});
+if (location.search.includes('v=')) history.replaceState(null, '', location.pathname);
 window.__OR = { get G() { return G; }, A, S, ui, cam, tapWorld, renderSheet, save };
