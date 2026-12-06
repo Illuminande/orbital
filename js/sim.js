@@ -101,7 +101,16 @@ export function keepOf(G, item) {
   const r = G.rule[item] || 'auto';
   if (r === 'sell') return 0;
   if (r === 'keep') return Infinity;
-  return wanted(G, item) ? cap(G) * 0.6 : 0;
+  return cap(G) * STOCKPILE; // auto: stockpile, ship only the overflow
+}
+export const STOCKPILE = 0.9;
+export const sellMul = G => 1 + 0.1 * resLvl(G, 'trade');
+// sell straight from the Hub, right now
+export function sellNow(G, item, n) {
+  n = Math.min(Math.floor(n), Math.floor(G.stock[item] || 0)); if (n < 1) return 0;
+  const v = n * ITEMS[item].value * sellMul(G);
+  G.stock[item] -= n; G.credits += v; G.earned += v; G.sold[item] = (G.sold[item] || 0) + n; G.manual = (G.manual || 0) + v;
+  return v;
 }
 
 // ============================ actions ============================
@@ -225,7 +234,7 @@ export function step(G, dt) {
     const c = Math.min(Math.floor(crates), Math.ceil(surplus / per)), n = Math.min(surplus, c * per);
     G.stock[k] -= n; crates -= c; income += n * ITEMS[k].value; G.sold[k] = (G.sold[k] || 0) + n;
   }
-  income *= 1 + 0.1 * resLvl(G, 'trade');
+  income *= sellMul(G);
   G.portCarry = Math.min(crates, 2);
   G.portIdle = crates >= 1;
   G.credits += income; G.earned += income;

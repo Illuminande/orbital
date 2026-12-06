@@ -12,6 +12,7 @@ for (let t = 0; t < HOURS * 3600; t++) {
   G.ev = [];
   if (t % 3) continue;
   for (const o of [...G.orders]) S.deliverOrder(G, o.id);
+  if (t % 30 === 0) for (const k in G.stock) if (!G.fac.some(f => RECIPES[f.id].in[k]) && !G.orders.some(o => o.item === k)) S.sellNow(G, k, G.stock[k] - S.cap(G) * 0.3);
   if ((G.stock[beaconNeed(G.beacon.stage).item] || 0) >= 1) S.feedBeacon(G);
   for (const r of RESEARCH_ORDER) if (S.canStudy(G, r) && G.rp >= S.studyCost(G, r)) { S.study(G, r); once(r, 'research ' + r); }
   if (S.has(G, 'charts') && G.credits >= chartCost(G.systems.length)) { const off = S.chartOffers(G); const i = off.findIndex(o => o.star !== 'yellow'); S.chart(G, Math.max(0, i)); }

@@ -29,6 +29,7 @@ function close() { $('#modal').hidden = true; $('#modal').innerHTML = ''; }
 const claimed = () => G.systems.reduce((n, s) => n + S.claimedIn(s), 0);
 const GOALS = [
   { t: 'Tap <b>{home}</b> and upgrade its <b>Extractor</b>.', ok: () => SYS0().bodies[SYS0().home].ex >= 2 },
+  { t: 'Your ore piles up in the <b>Hub</b>. Open it, tap Ore and <b>sell</b> some.', ok: () => (G.manual || 0) > 0 || G.earned > 200 },
   { t: 'Tap a dim world and <b>claim</b> it. Everything you mine uplinks to the <b>Hub</b>.', ok: () => claimed() >= 2 },
   { t: 'Open the <b>Hub</b> and build a <b>Smelter</b>: 2 ore → 1 alloy, worth 2.5× as much.', ok: () => G.fac.some(f => f.id === 'smelter') },
   { t: 'Clients post <b>Orders</b>. Fill one for credits and research ◆.', ok: () => G.ordersDone >= 1 },
@@ -105,8 +106,8 @@ function hubHTML() {
   let h = head('The Hub', `Every world uplinks here. Every factory draws from here. The port sells what's left.`, 'background:radial-gradient(circle,#0a1622 40%,#6fd6ff 45%,#0a1622 60%)');
   const items = ITEM_ORDER.filter(k => (G.stock[k] || 0) >= 1 || G.made[k] > 0.01);
   h += `<div class="lbl">Stock · ${fmt(C)} each</div>`;
-  h += items.length ? `<div class="stock">${items.map(k => { const v = G.stock[k] || 0, r = G.rule[k] || 'auto'; return `<button class="si" data-a="rule" data-v="${k}"><span>${dot(k)}${ITEMS[k].name}<em class="ru ${r}">${r === 'auto' ? 'AUTO' : r === 'sell' ? 'SELL' : 'KEEP'}</em></span><b>${fmt(v)}</b><div class="pbar thin"><i style="width:${Math.min(100, v / C * 100)}%;background:${v >= C - 1 ? 'var(--red)' : ITEMS[k].col}"></i></div></button>`; }).join('')}</div>
-    <p class="hint small">Tap an item to cycle its port rule. <b>Auto</b> keeps a reserve of anything a factory, order or the Beacon wants, and sells the rest.</p>` : '<p class="hint">Empty. Claim and upgrade worlds to fill it.</p>';
+  h += items.length ? `<div class="stock">${items.map(k => { const v = G.stock[k] || 0, r = G.rule[k] || 'auto'; return `<button class="si" data-a="item" data-v="${k}"><span>${dot(k)}${ITEMS[k].name}<em class="ru ${r}">${r === 'auto' ? 'AUTO' : r === 'sell' ? 'SELL' : 'KEEP'}</em></span><b>${fmt(v)}</b><div class="pbar thin"><i style="width:${Math.min(100, v / C * 100)}%;background:${v >= C - 1 ? 'var(--red)' : ITEMS[k].col}"></i></div></button>`; }).join('')}</div>
+    <p class="hint small">The Hub stockpiles everything. On <b>Auto</b> the port only ships what goes over ${Math.round(S.STOCKPILE * 100)}% of storage. Tap an item to sell it now or change its rule.</p>` : '<p class="hint">Empty. Claim and upgrade worlds to fill it.</p>';
   h += `<div class="lbl">Hub</div>
     <div class="row"><div><h3>Storage<small>LV ${G.storeLv}</small></h3><p>${fmt(C)} of each item → <b>${fmt(S.cap({ ...G, storeLv: G.storeLv + 1 }))}</b></p></div><button class="btn go" data-a="upStore" ${G.credits >= storeCost(G.storeLv) ? '' : 'disabled'}>▲ ${fmt(storeCost(G.storeLv))}</button></div>
     <div class="row"><div><h3>Port<small>LV ${G.portLv}</small></h3><p>${fmt(portRate(G.portLv))} crates/s → <b>${fmt(portRate(G.portLv + 1))}</b>${S.crate(G) > 1 ? ` · ${S.crate(G)} items a crate` : ''} · ${G.portIdle ? 'has spare room' : '<span class="amber">running flat out</span>'}</p></div><button class="btn go" data-a="upPort" ${G.credits >= portCost(G.portLv) ? '' : 'disabled'}>▲ ${fmt(portCost(G.portLv))}</button></div>`;
@@ -125,6 +126,17 @@ function hubHTML() {
     }
   } else h += `<button class="add" data-a="buyBay" ${G.credits >= bayCost(G.bays) ? '' : 'disabled'}>+ NEW FACTORY BAY · ${fmt(bayCost(G.bays))}</button>`;
   return h;
+}
+const RULES = [['auto', 'Auto', `Stockpile. The port ships only what goes over ${Math.round(S.STOCKPILE * 100)}% of storage.`], ['sell', 'Always sell', 'The port ships it as fast as it can.'], ['keep', 'Never sell', 'Keep everything. When storage is full, worlds and factories making it stop.']];
+function itemModal(k) {
+  const have = Math.floor(G.stock[k] || 0), val = ITEMS[k].value * S.sellMul(G), r = G.rule[k] || 'auto';
+  const users = G.fac.filter(f => RECIPES[f.id].in[k]).length, ord = G.orders.filter(o => o.item === k).length, bc = beaconNeed(G.beacon.stage).item === k;
+  modal(`<h2>${dot(k)} ${ITEMS[k].name.toUpperCase()}</h2>
+    <div class="kv"><span>In the Hub</span><b>${fmt(have)} / ${fmt(S.cap(G))}</b></div><div class="kv"><span>Price each</span><b>${fmt(val)}</b></div><div class="kv"><span>Worth now</span><b style="color:var(--gold)">${fmt(have * val)}</b></div>
+    ${users || ord || bc ? `<p class="hint small" style="margin-top:8px">Wanted by ${[users ? `${users} factor${users > 1 ? 'ies' : 'y'}` : '', ord ? `${ord} order${ord > 1 ? 's' : ''}` : '', bc ? 'the Beacon' : ''].filter(Boolean).join(', ')}. Selling it all may starve them.</p>` : ''}
+    <div class="lbl">Sell now</div><div class="optbtns three"><button class="btn gold" data-a="sell" data-v="${k}:0.25" ${have >= 4 ? '' : 'disabled'}>¼ · ${fmt(Math.floor(have * 0.25) * val)}</button><button class="btn gold" data-a="sell" data-v="${k}:0.5" ${have >= 2 ? '' : 'disabled'}>½ · ${fmt(Math.floor(have * 0.5) * val)}</button><button class="btn gold solid" data-a="sell" data-v="${k}:all" ${have >= 1 ? '' : 'disabled'}>All · ${fmt(have * val)}</button></div>
+    <div class="lbl">Port rule</div>${RULES.map(([id, n, d]) => `<button class="rulebtn ${r === id ? 'on' : ''}" data-a="rule" data-v="${k}:${id}"><b>${n}</b><small>${d}</small></button>`).join('')}
+    <button class="btn wide" data-a="close" style="margin-top:10px">Done</button>`);
 }
 function ordersHTML() {
   let h = head('Orders', `Clients pay about 3× the port price, plus research ◆. Deliver from Hub stock, a bit at a time if you like.`);
@@ -196,7 +208,9 @@ const A = {
       <button class="btn wide" data-a="toggleFac" data-v="${uid}" style="margin-bottom:8px">${f.on ? 'Pause' : 'Resume'}</button><button class="btn danger wide" data-a="scrapFac" data-v="${uid}" style="margin-bottom:8px">Scrap</button><button class="btn wide" data-a="close">Cancel</button>`); },
   toggleFac: uid => { S.toggleFac(G, +uid); close(); did(true); },
   scrapFac: uid => { S.scrapFac(G, +uid); close(); did(true); },
-  rule: k => { const r = G.rule[k] || 'auto'; G.rule[k] = r === 'auto' ? 'sell' : r === 'sell' ? 'keep' : 'auto'; renderSheet(true); },
+  rule: v => { const [k, r] = v.split(':'); G.rule[k] = r; save(); itemModal(k); renderSheet(true); },
+  item: k => itemModal(k),
+  sell: v => { const [k, f] = v.split(':'), have = Math.floor(G.stock[k] || 0), n = f === 'all' ? have : Math.floor(have * +f); const got = S.sellNow(G, k, n); if (got) { buzz(12); toast(`SOLD ${fmt(n)} ${ITEMS[k].name.toUpperCase()} · +${fmt(got)}`, 'gold'); } save(); renderHud(); renderSheet(true); itemModal(k); },
   deliver: id => did(S.deliverOrder(G, +id)),
   dropOrder: id => did((S.dropOrder(G, +id), true)),
   study: r => did(S.study(G, r), `${RESEARCH[r].name.toUpperCase()} RESEARCHED`),
