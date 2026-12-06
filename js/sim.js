@@ -14,7 +14,7 @@ const pick = a => a[Math.floor(Math.random() * a.length)];
 export function newGame() {
   const G = { v: 3, t: 0, credits: 60, rp: 0, earned: 0, systems: [], cur: 0,
     stock: {}, storeLv: 1, portLv: 1, bays: START_BAYS, rule: {}, fac: [], nextFac: 1,
-    orders: [], orderT: 20, ordersDone: 0, res: {}, beacon: { stage: 0, have: 0 },
+    orders: [], orderT: 20, rulesV: 2, ordersDone: 0, res: {}, beacon: { stage: 0, have: 0 },
     made: {}, sold: {}, rate: 0, goal: 0, opt: {}, last: Date.now(), chartOffer: null, seenIntro: false, ev: [] };
   const sys = makeSystem(G, 0, 'yellow', 'none', 1234567);
   const home = sys.bodies.find(b => b.type === 'rock' && b.parent == null);
@@ -248,4 +248,9 @@ export function fastForward(G, seconds) {
   let left = seconds; const d = seconds > 1200 ? 2 : 1;
   while (left > 0) { const s = Math.min(d, left); step(G, s); left -= s; }
 }
-export function upgradeSave(G) { G.ev = []; G.opt ||= {}; G.rule ||= {}; return G; }
+export function upgradeSave(G) {
+  G.ev = []; G.opt ||= {}; G.rule ||= {};
+  // the first Hub build cycled rules on a single tap; put everything back on Auto once
+  if (!G.rulesV) { G.rule = {}; G.rulesV = 2; }
+  return G;
+}

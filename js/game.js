@@ -107,7 +107,7 @@ function hubHTML() {
   const items = ITEM_ORDER.filter(k => (G.stock[k] || 0) >= 1 || G.made[k] > 0.01);
   h += `<div class="lbl">Stock · ${fmt(C)} each</div>`;
   h += items.length ? `<div class="stock">${items.map(k => { const v = G.stock[k] || 0, r = G.rule[k] || 'auto'; return `<button class="si" data-a="item" data-v="${k}"><span>${dot(k)}${ITEMS[k].name}<em class="ru ${r}">${r === 'auto' ? 'AUTO' : r === 'sell' ? 'SELL' : 'KEEP'}</em></span><b>${fmt(v)}</b><div class="pbar thin"><i style="width:${Math.min(100, v / C * 100)}%;background:${v >= C - 1 ? 'var(--red)' : ITEMS[k].col}"></i></div></button>`; }).join('')}</div>
-    <p class="hint small">The Hub stockpiles everything. On <b>Auto</b> the port only ships what goes over ${Math.round(S.STOCKPILE * 100)}% of storage. Tap an item to sell it now or change its rule.</p>` : '<p class="hint">Empty. Claim and upgrade worlds to fill it.</p>';
+    <p class="hint small">The Hub stockpiles everything. On <b>Auto</b> the port only ships what goes over ${Math.round(S.STOCKPILE * 100)}% of storage. Tap an item to sell it now or change its rule.</p>${Object.values(G.rule).some(r => r !== 'auto') ? `<button class="add" data-a="allAuto">SET EVERY ITEM BACK TO AUTO</button>` : ''}` : '<p class="hint">Empty. Claim and upgrade worlds to fill it.</p>';
   h += `<div class="lbl">Hub</div>
     <div class="row"><div><h3>Storage<small>LV ${G.storeLv}</small></h3><p>${fmt(C)} of each item → <b>${fmt(S.cap({ ...G, storeLv: G.storeLv + 1 }))}</b></p></div><button class="btn go" data-a="upStore" ${G.credits >= storeCost(G.storeLv) ? '' : 'disabled'}>▲ ${fmt(storeCost(G.storeLv))}</button></div>
     <div class="row"><div><h3>Port<small>LV ${G.portLv}</small></h3><p>${fmt(portRate(G.portLv))} crates/s → <b>${fmt(portRate(G.portLv + 1))}</b>${S.crate(G) > 1 ? ` · ${S.crate(G)} items a crate` : ''} · ${G.portIdle ? 'has spare room' : '<span class="amber">running flat out</span>'}</p></div><button class="btn go" data-a="upPort" ${G.credits >= portCost(G.portLv) ? '' : 'disabled'}>▲ ${fmt(portCost(G.portLv))}</button></div>`;
@@ -210,6 +210,7 @@ const A = {
   scrapFac: uid => { S.scrapFac(G, +uid); close(); did(true); },
   rule: v => { const [k, r] = v.split(':'); G.rule[k] = r; save(); itemModal(k); renderSheet(true); },
   item: k => itemModal(k),
+  allAuto: () => { G.rule = {}; save(); toast('EVERY ITEM ON AUTO'); renderSheet(true); },
   sell: v => { const [k, f] = v.split(':'), have = Math.floor(G.stock[k] || 0), n = f === 'all' ? have : Math.floor(have * +f); const got = S.sellNow(G, k, n); if (got) { buzz(12); toast(`SOLD ${fmt(n)} ${ITEMS[k].name.toUpperCase()} · +${fmt(got)}`, 'gold'); } save(); renderHud(); renderSheet(true); itemModal(k); },
   deliver: id => did(S.deliverOrder(G, +id)),
   dropOrder: id => did((S.dropOrder(G, +id), true)),
